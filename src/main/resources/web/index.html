@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Java Bank Management System</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-badge">JB</div>
+                <div>
+                    <h1>Java Bank Management System</h1>
+                    <p class="subtitle">Core Java 17 OOP Banking Simulation &bull; File-Persisted Ledger</p>
+                </div>
+            </div>
+            <div class="topbar-actions">
+                <button id="btnRefresh" class="btn btn-ghost" type="button">Refresh</button>
+                <button id="btnOpenTransfer" class="btn btn-secondary" type="button">Transfer Money</button>
+                <button id="btnOpenCreate" class="btn btn-primary" type="button">+ New Account</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="notice-banner">
+            <strong>Educational Simulation:</strong> Local file persistence in <code>data/</code> with exact <code>BigDecimal</code> precision. Not intended for production banking security.
+        </div>
+
+        <section class="stats-grid" aria-label="Account summary metrics">
+            <article class="stat-card">
+                <span class="stat-label">Active Accounts</span>
+                <strong id="statActiveCount" class="stat-value">0</strong>
+            </article>
+            <article class="stat-card">
+                <span class="stat-label">Total Active Balance</span>
+                <strong id="statTotalBalance" class="stat-value">$0.00</strong>
+            </article>
+            <article class="stat-card">
+                <span class="stat-label">Savings / Current</span>
+                <strong id="statTypeSplit" class="stat-value">0 / 0</strong>
+            </article>
+            <article class="stat-card">
+                <span class="stat-label">Closed Accounts</span>
+                <strong id="statClosedCount" class="stat-value">0</strong>
+            </article>
+        </section>
+
+        <section class="workspace-grid">
+            <section class="card accounts-panel">
+                <div class="panel-header">
+                    <h2>Accounts</h2>
+                    <div class="filters">
+                        <input id="searchInput" type="search" placeholder="Search account #, holder, or type..." aria-label="Search accounts">
+                        <select id="typeFilter" aria-label="Filter by account type">
+                            <option value="ALL">All Types</option>
+                            <option value="SAVINGS">Savings</option>
+                            <option value="CURRENT">Current</option>
+                        </select>
+                        <label class="checkbox-label">
+                            <input id="includeClosedToggle" type="checkbox">
+                            <span>Show closed</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Account #</th>
+                                <th>Holder</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th class="num">Balance</th>
+                                <th class="num">Available</th>
+                                <th class="actions-col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="accountsTableBody">
+                            <tr>
+                                <td colspan="7" class="empty-cell">Loading accounts...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <aside class="card details-panel">
+                <div class="panel-header">
+                    <h2>Account Details &amp; Ledger</h2>
+                    <span id="selectedAccountBadge" class="pill pill-muted">None selected</span>
+                </div>
+
+                <div id="detailsEmptyState" class="empty-details">
+                    <p>Select any account from the table to inspect full account details, available funds, policy limits, and transaction history.</p>
+                </div>
+
+                <div id="detailsContent" class="hidden">
+                    <div class="detail-actions">
+                        <button id="btnDetailDeposit" class="btn btn-success btn-sm" type="button">Deposit</button>
+                        <button id="btnDetailWithdraw" class="btn btn-warning btn-sm" type="button">Withdraw</button>
+                        <button id="btnDetailTransfer" class="btn btn-secondary btn-sm" type="button">Transfer</button>
+                        <button id="btnDetailClose" class="btn btn-danger btn-sm" type="button">Close Account</button>
+                    </div>
+
+                    <dl class="detail-list">
+                        <div><dt>Account Number</dt><dd id="detailNumber">-</dd></div>
+                        <div><dt>Account Holder</dt><dd id="detailHolder">-</dd></div>
+                        <div><dt>Account Type</dt><dd id="detailType">-</dd></div>
+                        <div><dt>Status</dt><dd id="detailStatus">-</dd></div>
+                        <div><dt>Current Balance</dt><dd id="detailBalance" class="mono strong">-</dd></div>
+                        <div><dt>Available Funds</dt><dd id="detailAvailable" class="mono">-</dd></div>
+                        <div><dt id="detailPolicyLabel">Policy Limit</dt><dd id="detailPolicyValue" class="mono">-</dd></div>
+                        <div><dt>Created At</dt><dd id="detailCreatedAt">-</dd></div>
+                        <div id="detailClosedRow" class="hidden"><dt>Closed At</dt><dd id="detailClosedAt">-</dd></div>
+                    </dl>
+
+                    <div class="ledger-header">
+                        <h3>Transaction History</h3>
+                        <span id="txCountBadge" class="pill pill-muted">0</span>
+                    </div>
+                    <div class="table-wrap ledger-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th class="num">Amount</th>
+                                    <th class="num">Balance</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactionsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </aside>
+        </section>
+    </main>
+
+    <!-- Create Account Modal -->
+    <div id="createModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="createModalTitle">Create Bank Account</h3>
+                <button class="modal-close" data-close="createModal" type="button" aria-label="Close">&times;</button>
+            </div>
+            <form id="createForm">
+                <label class="field">
+                    <span>Account Type</span>
+                    <select id="createType" required>
+                        <option value="SAVINGS">Savings Account (Minimum Balance)</option>
+                        <option value="CURRENT">Current Account (Overdraft Limit)</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>Account Holder Name</span>
+                    <input id="createHolder" type="text" minlength="2" maxlength="100" placeholder="e.g. Alice Johnson" required>
+                </label>
+                <label class="field">
+                    <span>Initial Deposit ($)</span>
+                    <input id="createDeposit" type="number" step="0.01" min="0" placeholder="e.g. 1500.00" required>
+                </label>
+                <label class="field">
+                    <span id="createPolicyLabel">Minimum Balance ($ — optional, default $500.00)</span>
+                    <input id="createPolicy" type="number" step="0.01" min="0" placeholder="Leave blank for default">
+                </label>
+                <div class="modal-footer">
+                    <button class="btn btn-ghost" data-close="createModal" type="button">Cancel</button>
+                    <button class="btn btn-primary" type="submit">Create Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Deposit / Withdraw Modal -->
+    <div id="cashModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cashModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="cashModalTitle">Deposit Money</h3>
+                <button class="modal-close" data-close="cashModal" type="button" aria-label="Close">&times;</button>
+            </div>
+            <form id="cashForm">
+                <input id="cashMode" type="hidden" value="deposit">
+                <label class="field">
+                    <span>Account Number</span>
+                    <input id="cashAccount" type="text" placeholder="e.g. ACC100001" required>
+                </label>
+                <label class="field">
+                    <span>Amount ($)</span>
+                    <input id="cashAmount" type="number" step="0.01" min="0.01" placeholder="e.g. 250.00" required>
+                </label>
+                <label class="field">
+                    <span>Description (optional)</span>
+                    <input id="cashDescription" type="text" maxlength="120" placeholder="e.g. Salary credit">
+                </label>
+                <div class="modal-footer">
+                    <button class="btn btn-ghost" data-close="cashModal" type="button">Cancel</button>
+                    <button id="cashSubmitBtn" class="btn btn-primary" type="submit">Submit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Transfer Modal -->
+    <div id="transferModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="transferModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="transferModalTitle">Transfer Money</h3>
+                <button class="modal-close" data-close="transferModal" type="button" aria-label="Close">&times;</button>
+            </div>
+            <form id="transferForm">
+                <label class="field">
+                    <span>From Account</span>
+                    <input id="transferFrom" list="activeAccountSuggestions" type="text" placeholder="Source account #" required>
+                </label>
+                <label class="field">
+                    <span>To Account</span>
+                    <input id="transferTo" list="activeAccountSuggestions" type="text" placeholder="Destination account #" required>
+                </label>
+                <datalist id="activeAccountSuggestions"></datalist>
+                <label class="field">
+                    <span>Transfer Amount ($)</span>
+                    <input id="transferAmount" type="number" step="0.01" min="0.01" placeholder="e.g. 300.00" required>
+                </label>
+                <label class="field">
+                    <span>Transfer Note (optional)</span>
+                    <input id="transferDescription" type="text" maxlength="120" placeholder="e.g. Rent payment">
+                </label>
+                <div class="modal-footer">
+                    <button class="btn btn-ghost" data-close="transferModal" type="button">Cancel</button>
+                    <button class="btn btn-primary" type="submit">Send Transfer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Close Account Confirmation Modal -->
+    <div id="closeModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="closeModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="closeModalTitle">Close Bank Account</h3>
+                <button class="modal-close" data-close="closeModal" type="button" aria-label="Close">&times;</button>
+            </div>
+            <p id="closeConfirmText" class="confirm-text"></p>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" data-close="closeModal" type="button">Keep Open</button>
+                <button id="btnConfirmClose" class="btn btn-danger" type="button">Confirm Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>

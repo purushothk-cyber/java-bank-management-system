@@ -1,0 +1,12 @@
+# Target and build artifacts
+target/
+
+# Runtime bank storage files
+data/
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
